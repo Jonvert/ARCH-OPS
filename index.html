@@ -420,11 +420,14 @@ function gRender(){if(!ST.gOpen)return;const P=G.players||{},me=P[ST.pid],s=G.st
  else if(s==='story')h=`<h3>${mine?'YOU ARE THE STORYTELLER':nm(c.st)+' says:'}</h3><div class=card>${esc(c.t)}</div><p>${mine?'Answer the questions from the others on Teams.':'Ask your questions on Teams, then wait for the vote.'}</p>${mine?`<button onclick="R('game/state').set('poll')">DONE ANSWERING, START THE POLL</button>`:''}`;
  else if(s==='poll'){const V=G.votes||{},n=Object.keys(P).length-1;h=`<h3>${nm(c.st)} says:</h3><div class=card>${esc(c.t)}</div>`+(mine?'<p>The others are voting...</p>':V[ST.pid]?'<p>Vote locked. Waiting for the others...</p>':`<button onclick="vote('T')">TRUE</button><button onclick="vote('L')">LIE</button>`)+`<p>${Object.keys(V).length} / ${n} voted</p>`+(gm?'<button onclick=gFinish()>SKIP MISSING VOTES</button>':'')}
  else if(s==='result'){const x=((Lg['r'+r]||{}).v||{})[ST.pid];h=x?`<h1 style="color:${x.ok?'#6f6':'#f66'}">${x.ok?'CORRECT!':'WRONG!'}</h1>`:'<h2>Round finished...</h2>'}
- else if(s==='end'){const F=G.final||{},ids=Object.keys(F.sc||{}).sort((a,b)=>F.sc[b]-F.sc[a]);
-  h='<h2>FINAL SCORES</h2>'+ids.map(i=>`<div class=note>${nm(i)}: ${F.sc[i]} pts (fooled ${F.fo[i]||0}, correct guesses ${F.co[i]||0})${(F.bonus||{})[i]?' incl. +'+F.bonus[i]+' bonus':''}</div>`).join('')+`<h3>WINNER: ${nm(F.winner)}</h3>`+(F.winner===ST.pid?gCert(P[ST.pid].name):'')+'<h2>ROUND BY ROUND</h2>'+Object.values(Lg).map((e,i)=>`<div class=note>Round ${i+1}: ${nm(e.st)} said "${esc(e.tx)}" and it was ${e.truth?'TRUE':'A LIE'}.<br>${Object.entries(e.v||{}).map(([id,x])=>nm(id)+(x.ok?' guessed right (+5)':' guessed wrong (+3 to the teller)')).join('<br>')||'No votes'}</div>`).join('')}
+ else if(s==='end'){const F=G.final||{},W=F.winners||(F.winner?[F.winner]:[]),ids=Object.keys(F.sc||{}).sort((a,b)=>F.sc[b]-F.sc[a]);
+  h='<h2>FINAL SCORES</h2>'+ids.map(i=>`<div class=note>${nm(i)}: <b style="font-size:1.4em;color:#ffe28a">${F.sc[i]}</b> pts (fooled ${F.fo[i]||0}, correct guesses ${F.co[i]||0})${(F.bonus||{})[i]?' incl. +'+F.bonus[i]+' bonus':''}</div>`).join('')+`<h3>${W.length>1?'WINNERS':'WINNER'}: ${W.map(nm).join(' &amp; ')}</h3>`+gWhy(F,ids)+(W.includes(ST.pid)?gCert(P[ST.pid].name):'')+'<h2>ROUND BY ROUND</h2>'+Object.values(Lg).map((e,i)=>`<div class=note>Round ${i+1}: ${nm(e.st)} said "${esc(e.tx)}" and it was ${e.truth?'TRUE':'A LIE'}.<br>${Object.entries(e.v||{}).map(([id,x])=>nm(id)+(x.ok?' guessed right (+5)':' guessed wrong (+3 to the teller)')).join('<br>')||'No votes'}</div>`).join('')}
  if(G.started&&s!=='end'&&me)h=`<div style="position:fixed;top:8px;right:8px;background:#000a;padding:8px;border:3px solid #f6c945">YOUR SCORE: ${myScore()}</div>`+h;
  if(gm)h+=(s==='lobby'?'<br><button onclick=gStart()>START</button>':'')+'<br><button onclick=gNew()>NEW GAME</button>';
  if(ST.gh!==h){ST.gh=h;$('gmc').innerHTML=h}}
+function gWhy(F,ids){const top=Math.max(...ids.map(i=>F.sc[i])),T1=ids.filter(i=>F.sc[i]===top);if(T1.length<2)return '';
+ const mf=Math.max(...T1.map(i=>F.fo[i])),T2=T1.filter(i=>F.fo[i]===mf);if(T2.length===1)return '<p>Tied on points. The winner fooled the most people.</p>';
+ const mc=Math.max(...T2.map(i=>F.co[i])),T3=T2.filter(i=>F.co[i]===mc);return T3.length===1?'<p>Tied on points and people fooled. The winner had the most correct guesses.</p>':'<p>Tied on points, people fooled and correct guesses, so they share the win.</p>'}
 function gStart(){const ids=Object.keys(G.players||{});if(ids.length<2)return toast('At least 2 players must submit first');
  for(let i=ids.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ids[i],ids[j]]=[ids[j],ids[i]]}
  ST.fin=0;ST.hk='';R('game').update({started:true,order:ids,round:1,state:'shuffle',log:null,final:null,votes:null})}
@@ -443,7 +446,7 @@ function gEnd(){const sc={},fo={},co={};G.order.forEach(i=>{sc[i]=0;fo[i]=0;co[i
  if(mx>0)W.forEach(i=>{bonus[i]=10/W.length;sc[i]+=10/W.length});
  let c=Object.keys(sc);const top=Math.max(...c.map(i=>sc[i]));c=c.filter(i=>sc[i]===top);
  [fo,co].forEach(m=>{const b=Math.max(...c.map(i=>m[i]));c=c.filter(i=>m[i]===b)});
- R('game').update({state:'end',final:{sc,fo,co,bonus,winner:c[Math.random()*c.length|0]}})}
+ R('game').update({state:'end',final:{sc,fo,co,bonus,winners:c}})}
 // Winner certificate (drawn on a canvas, saved as PNG or PDF)
 function gCert(name){const key=name+JSON.stringify(G.final.sc);if(ST.ck!==key){ST.ck=key;ST.cu='';cert(name,u=>{ST.cu=u;ST.gh='';gRender()})}
  return `<h3>YOUR CERTIFICATE</h3>${ST.cu?`<img src="${ST.cu}" style="width:100%">`:'<p>Making it...</p>'}<br><button onclick="dl(0)">DOWNLOAD PNG</button><button onclick="dl(1)">DOWNLOAD PDF</button>`}
